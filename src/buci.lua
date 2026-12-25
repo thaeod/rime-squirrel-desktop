@@ -1,41 +1,40 @@
-local base = rime_api.get_user_data_dir() .. "/"
-local geo = {}
-local function loadrows(f, tab)
-  for line in f:lines() do
-    local w,p,d = line:match("^([^\t]+)\t([^\t]+)\t([a-z]+)$")
-    if w then
-      for _,key in ipairs({"f"..p:gsub(" ",""),"d"..d}) do
-        tab[key] = tab[key] or {}
-        table.insert(tab[key],w)
+local root = rime_api.get_user_data_dir().."/"
+local version,dict=nil,{}
+local function reload()
+  local f=io.open(root.."buci_library.tsv","r")
+  if not f then return end
+  local rev=f:read("*l")
+  if rev and rev~=version then
+    local nextdict={}
+    for line in f:lines() do
+      local w,p,d,cat,score,stamp,deleted=line:match("^([^\t]+)\t([a-z ]+)\t([a-z]+)\t([^\t]+)\t(%d+)\t(%d+)\t(%d+)$")
+      if w and deleted=="0" then
+        for _,k in ipairs({"f"..p:gsub(" ",""),"d"..d}) do
+          local list=nextdict[k] or {}
+          list[#list+1]={w,tonumber(score),tonumber(stamp)}
+          nextdict[k]=list
+        end
       end
     end
+    for _,list in pairs(nextdict) do
+      if #list>1 then table.sort(list,function(a,b) if a[2]==b[2] then return a[3]>b[3] end return a[2]>b[2] end) end
+    end
+    dict,version=nextdict,rev
   end
   f:close()
 end
 return function(input,seg,env)
-  if #input < 2 or not seg:has_tag("abc") then return end
-  local key = (env.engine.schema.schema_id == "luna_pinyin_simp" and "f" or "d") .. input:gsub("'", "")
-  local personal,seen = {},{}
-  local f=io.open(base.."buci.tsv","r")
-  if not f then return end
-  local enabled = f:read("*l") == "#geo=1"
-  loadrows(f,personal)
-  local function emit(tab,q)
-    for _,w in ipairs(tab[key] or {}) do
-      if not seen[w] then
-        local c=Candidate("buci",seg.start,seg._end,w,"")
-        c.quality=q
-        yield(c)
-        seen[w]=true
-      end
+  if #input<2 or not seg:has_tag("abc") then return end
+  reload()
+  local key=(env.engine.schema.schema_id=="luna_pinyin_simp" and "f" or "d")..input:gsub("'","")
+  local seen={}
+  for _,row in ipairs(dict[key] or {}) do
+    if not seen[row[1]] then
+      local c=Candidate("buci",seg.start,seg._end,row[1],"")
+      c.quality=row[2]
+      yield(c)
+      seen[row[1]]=true
     end
-  end
-  emit(personal,90)
-  if enabled then
-    if not next(geo) then
-      local g=io.open(base.."buci_geo.tsv","r")
-      if g then loadrows(g,geo) end
-    end
-    emit(geo,1)
   end
 end
+

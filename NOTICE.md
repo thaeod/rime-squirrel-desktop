@@ -5,3 +5,5 @@
 - 程序使用 [Rime](https://rime.im/) 的 [Squirrel](https://github.com/rime/squirrel) 和 [librime-lua](https://github.com/hchunhui/librime-lua) 接口。它们由用户单独安装。本项目由社区独立开发。
 
 仓库中的 MIT 许可证适用于本项目原创代码和文档。第三方数据和软件保留各自的权利与许可。地名表用于输入法候选匹配，名称与读音可能有遗漏。
+
+`Resources/cities.tsv` 为上述地名标注所属城市。`Resources/legacy.lua` 保存 1.0 插件的原文，用来在升级时识别旧版，避免覆盖用户自行修改的插件。

@@ -7,9 +7,10 @@ trap 'rm -rf "$work"' EXIT
 app="$work/补词.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
-cp Resources/* src/buci.lua "$app/Contents/Resources/"
+cp Resources/{BuCi.icns,cities.tsv,codes.tsv,geo.tsv,legacy.lua} src/buci.lua "$app/Contents/Resources/"
+xcrun clang++ -std=c++17 -O3 -c src/index.cpp -o "$work/index.o"
 xcrun swiftc -swift-version 5 -parse-as-library -module-cache-path "$PWD/build/modules" \
-  src/main.swift -o "$app/Contents/MacOS/BuCi"
+  -import-objc-header src/index.h src/main.swift "$work/index.o" -lc++ -o "$app/Contents/MacOS/BuCi"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -e build/补词.app ]]; then
